@@ -1143,6 +1143,11 @@ async function fetchTicker() {
             ce.textContent = (chg>=0?'+':'')+chg.toFixed(2)+'%';
             ce.className = 'ticker-chg '+(chg>=0?'up':'down');
         });
+        // Mirror updated content to duplicate set (seamless CSS scroll loop)
+        const items = document.querySelectorAll('.ticker-item');
+        for (let i = 0; i < SYMS.length; i++) {
+            if (items[SYMS.length + i]) items[SYMS.length + i].innerHTML = items[i].innerHTML;
+        }
     } catch(e) {}
 }
 fetchTicker();

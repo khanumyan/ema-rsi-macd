@@ -1,0 +1,37 @@
+FROM php:8.3-cli-alpine
+
+RUN apk add --no-cache \
+    bash git curl zip unzip \
+    libpng-dev libjpeg-turbo-dev freetype-dev libwebp-dev \
+    libzip-dev oniguruma-dev libxml2-dev \
+    $PHPIZE_DEPS \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j$(nproc) \
+        pdo_mysql mbstring xml bcmath gd zip pcntl \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
+    && apk del $PHPIZE_DEPS
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+
+# Copy app (not frontend/go-engine — see .dockerignore.laravel)
+COPY artisan composer.json composer.lock ./
+COPY app/           app/
+COPY bootstrap/     bootstrap/
+COPY config/        config/
+COPY database/      database/
+COPY public/        public/
+COPY resources/     resources/
+COPY routes/        routes/
+COPY storage/       storage/
+COPY .env           .env
+
+RUN composer install --optimize-autoloader --no-interaction --no-scripts \
+    && chmod -R 775 storage bootstrap/cache
+
+EXPOSE 8000
+
+# config:clear ensures runtime env vars (DB_HOST etc.) override .env values
+CMD ["sh", "-c", "php artisan config:clear && php artisan serve --host=0.0.0.0 --port=8000"]

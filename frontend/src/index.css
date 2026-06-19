@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #1e2130 transparent;
+}
+*::-webkit-scrollbar { width: 4px; height: 4px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #1e2130; border-radius: 2px; }
+
+body {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  background: #0d0f17;
+  color: #e2e8f0;
+  overflow: hidden;
+}
+
+@layer utilities {
+  .num { font-variant-numeric: tabular-nums; }
+}

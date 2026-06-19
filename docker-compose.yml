@@ -1,0 +1,98 @@
+version: '3.9'
+
+services:
+  # ── Redis ──────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6380:6379"   # exposed on host-only 6380 so Laravel (host-network) can reach it
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Go Trading Engine ──────────────────────────────────────────
+  go-engine:
+    build:
+      context: ./go-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - ./go-engine/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ── Laravel Backend ────────────────────────────────────────────
+  # network_mode: host → can reach MySQL on 127.0.0.1:3306 directly
+  laravel:
+    build:
+      context: .
+      dockerfile: Dockerfile.laravel
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      DB_HOST: "127.0.0.1"
+      DB_PORT: "3306"
+      REDIS_HOST: "127.0.0.1"
+      REDIS_PORT: "6380"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8000/login"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── React Frontend + nginx reverse proxy ──────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3001:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - go-engine
+
+  # ── PostgreSQL ────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: trading
+      POSTGRES_USER: trading
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-trading_secret}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trading"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis_data:
+  postgres_data:

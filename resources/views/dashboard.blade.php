@@ -284,13 +284,13 @@
 
     {{-- Sections grid --}}
     <div class="sections-grid">
-        <a href="{{ route('trading.index') }}" class="section-card">
+        <a href="/trading" class="section-card">
             <div class="section-card-header">
                 <div class="section-card-icon">📉</div>
                 <div class="section-card-title">Трейдинг</div>
             </div>
             <div class="section-card-desc">
-                Полный торговый терминал: TradingView график, стакан ордеров, BUY/SELL с плечом, Futures/Spot, TP/SL.
+                Торговый терминал: TradingView график, стакан ордеров, BUY/SELL с плечом, Futures/Spot, TP/SL — реальное время через WebSocket.
             </div>
             <div class="section-card-arrow">Открыть терминал <span>→</span></div>
         </a>

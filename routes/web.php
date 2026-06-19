@@ -87,6 +87,53 @@ Route::get('/dashboard', function () {
 
 // Страница сигналов и стратегий
 Route::middleware('auth')->group(function () {
+    // ── React Terminal API (/lapi/* proxied from Vite dev server) ──────────
+    Route::prefix('lapi')->group(function () {
+        Route::get('/init', function () {
+            return response()->json([
+                'csrf'     => csrf_token(),
+                'profiles' => \App\Models\Profile::orderByRaw("FIELD(category,'PROD','TEST')")
+                    ->orderBy('profile_name')
+                    ->get()
+                    ->map(fn ($p) => [
+                        'id'       => (string) $p->id,
+                        'name'     => $p->profile_name,
+                        'category' => $p->category,
+                    ])
+                    ->values(),
+            ]);
+        });
+        Route::post('/order/{profile}',  [TradingController::class, 'placeOrder']);
+        Route::post('/cancel/{profile}', [TradingController::class, 'cancelOrder']);
+        Route::post('/close/{profile}',  [ProfileController::class, 'closePosition']);
+        Route::get('/account/{profile}', [ProfileController::class, 'accountData']);
+
+        // Binance User Data Stream key management
+        Route::post('/stream-key/{profile}', function (\App\Models\Profile $profile) {
+            $baseUrl = $profile->category === \App\Models\Profile::CATEGORY_PROD
+                ? \App\Services\BinanceFuturesService::productionBaseUrl()
+                : \App\Services\BinanceFuturesService::testnetBaseUrl();
+            $client = new \App\Services\BinanceFuturesService($baseUrl, $profile->profile_token, $profile->profile_secret);
+            $result = $client->createListenKey();
+            if (isset($result['_error'])) {
+                return response()->json(['error' => $result['_error']], 400);
+            }
+            return response()->json([
+                'listenKey' => $result['listenKey'] ?? null,
+                'category'  => $profile->category,
+            ]);
+        });
+
+        Route::put('/stream-keepalive/{profile}', function (\App\Models\Profile $profile) {
+            $baseUrl = $profile->category === \App\Models\Profile::CATEGORY_PROD
+                ? \App\Services\BinanceFuturesService::productionBaseUrl()
+                : \App\Services\BinanceFuturesService::testnetBaseUrl();
+            $client = new \App\Services\BinanceFuturesService($baseUrl, $profile->profile_token, $profile->profile_secret);
+            $client->renewListenKey();
+            return response()->json(['ok' => true]);
+        });
+    });
+
     Route::get('/news', [NewsController::class, 'index'])->name('news.index');
     Route::get('/news/{news}', [NewsController::class, 'show'])->name('news.show');
 
